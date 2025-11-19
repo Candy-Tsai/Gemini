@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>無限捲軸偵探 - Infinite Scroll Detective</title>
+    <!-- 載入 Tailwind CSS for rapid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 復古數位風格：使用深色背景和高對比度的綠色文字 */
+        body {
+            background-color: #0d1117; /* GitHub Dark Theme Background */
+            color: #38bdf8; /* 淺藍色 */
+            font-family: 'Monospace', monospace;
+            overflow: hidden; /* 防止瀏覽器捲軸影響遊戲體驗 */
+            cursor: crosshair;
+        }
+
+        /* 遊戲視窗樣式 */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            border: 4px solid #38bdf8;
+            box-shadow: 0 0 20px #38bdf8;
+        }
+
+        /* 捲軸圖層基礎樣式 */
+        .scroll-layer {
+            position: absolute;
+            width: 200%; /* 寬度加倍以實現平滑捲動循環 */
+            height: 200%; /* 高度加倍以實現平滑捲動循環 */
+            opacity: 0.1; /* 基礎透明度 */
+            white-space: pre; /* 保留空格和換行 */
+        }
+
+        /* 捲軸圖層特殊樣式 */
+        #layer-1 { opacity: 0.05; font-size: 16px; color: #1e3a8a; } /* 深藍色背景雜訊 */
+        #layer-2 { opacity: 0.1; font-size: 24px; color: #34d399; } /* 綠色中景雜訊 */
+        #layer-3 { opacity: 0.2; font-size: 30px; color: #facc15; } /* 黃色前景雜訊 */
+        
+        /* 隱藏密碼的樣式 */
+        .secret-code {
+            color: #ef4444; /* 紅色，高亮顯示 */
+            font-weight: bold;
+            text-shadow: 0 0 5px #ef4444;
+            opacity: 1; /* 完全可見 */
+        }
+
+        /* 按鈕基礎樣式 */
+        .game-btn {
+            background-color: #38bdf8;
+            color: #0d1117;
+            font-weight: bold;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 0 10px #38bdf8;
+            transition: all 0.2s ease;
+            transform: skew(-5deg);
+        }
+        .game-btn:hover {
+            background-color: #0ea5e9;
+            box-shadow: 0 0 15px #0ea5e9;
+        }
+        .game-btn:disabled {
+            background-color: #4b5563;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        /* 輸入框樣式 */
+        #guess-input {
+            background-color: #1f2937;
+            border: 2px solid #38bdf8;
+            color: #34d399;
+            box-shadow: 0 0 8px #38bdf8;
+            padding: 0.75rem;
+            font-size: 1.25rem;
+        }
+
+        /* 模態框 (Message Box) */
+        #message-box {
+            z-index: 50;
+            backdrop-filter: blur(5px);
+            background-color: rgba(13, 17, 23, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- 捲軸圖層 - 這些層會不斷向下移動 -->
+        <div id="layer-1" class="scroll-layer"></div>
+        <div id="layer-2" class="scroll-layer"></div>
+        <div id="layer-3" class="scroll-layer"></div>
+
+        <!-- 遊戲介面 (固定在畫面上方) -->
+        <div class="absolute inset-x-0 top-0 p-4 sm:p-8 z-10">
+            <header class="text-center mb-6">
+                <h1 class="text-4xl font-extrabold text-white mb-2 transform skew-x-[-5deg]">
+                    <span class="text-yellow-400">#</span> 無限捲軸偵探 <span class="text-yellow-400">_</span>
+                </h1>
+                <p class="text-lg text-gray-400">解密隱藏在數據流中的密碼！</p>
+            </header>
+
+            <div class="max-w-xl mx-auto bg-gray-900/80 p-6 rounded-xl shadow-2xl border-2 border-cyan-500 space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <p class="text-2xl font-bold text-red-400">時間: <span id="timer-display">60.0</span>s</p>
+                    <p class="text-2xl font-bold text-yellow-400">密碼長度: <span id="code-length-display">---</span></p>
+                </div>
+                
+                <input type="text" id="guess-input" placeholder="在這裡輸入您找到的密碼..." class="w-full rounded-lg" maxlength="8">
+
+                <div class="flex justify-between space-x-4">
+                    <button id="btn-start" class="game-btn w-1/2">開始解密 (Start)</button>
+                    <button id="btn-submit" class="game-btn bg-green-500 hover:bg-green-600 w-1/2" disabled>提交密碼 (Submit)</button>
+                </div>
+                
+                <p id="status-display" class="text-center text-xl text-white pt-2">點擊開始以生成密碼流...</p>
+            </div>
+        </div>
+
+    </div>
+    
+    <!-- 訊息模態框 (取代 alert) -->
+    <div id="message-box" class="fixed inset-0 flex items-center justify-center hidden">
+        <div class="bg-gray-800 p-6 sm:p-8 rounded-2xl shadow-2xl max-w-sm w-full transform transition-all duration-300 scale-100 border-4 border-red-500/50">
+            <h3 id="message-title" class="text-2xl font-bold mb-3 text-red-500">系統訊息</h3>
+            <p id="message-content" class="text-gray-300 mb-4"></p>
+            <button onclick="document.getElementById('message-box').classList.add('hidden')" class="w-full bg-cyan-500 hover:bg-cyan-600 text-gray-900 font-bold py-2 rounded-xl game-btn">確認</button>
+        </div>
+    </div>
+
+    <script>
+        // ============== 遊戲配置與狀態 ==============
+        const GAME_TIME = 60; // 初始時間限制 (秒)
+        const CODE_LENGTH = 7; // 秘密密碼的長度
+        const SCROLL_SPEEDS = [0.2, 0.5, 1.0]; // 各層捲動速度 (像素/幀)
+        const NOISE_CHARS = '01#$!@%^&*-=+<>/\\[]{}'; // 雜訊字元集
+        const CODE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'; // 密碼字元集
+        
+        let gameState = {
+            isRunning: false,
+            timeRemaining: GAME_TIME,
+            targetCode: '', // 目標密碼
+            layerPositions: [0, 0, 0], // 各層的 Y 偏移量
+            animationFrame: null,
+            intervalTimer: null,
+        };
+
+        // ============== DOM 元素快取 ==============
+        const DOM = {
+            gameContainer: document.getElementById('game-container'),
+            layer1: document.getElementById('layer-1'),
+            layer2: document.getElementById('layer-2'),
+            layer3: document.getElementById('layer-3'),
+            
+            timerDisplay: document.getElementById('timer-display'),
+            codeLengthDisplay: document.getElementById('code-length-display'),
+            statusDisplay: document.getElementById('status-display'),
+            guessInput: document.getElementById('guess-input'),
+            btnStart: document.getElementById('btn-start'),
+            btnSubmit: document.getElementById('btn-submit'),
+        };
+
+        // ============== 輔助函式 ==============
+
+        /**
+         * 顯示自定義訊息框（取代 alert）
+         * @param {string} title 標題
+         * @param {string} content 內容
+         * @param {string} colorClass 標題顏色類別
+         */
+        function showMessage(title, content, colorClass = 'text-red-500') {
+            document.getElementById('message-title').textContent = title;
+            document.getElementById('message-title').className = `text-2xl font-bold mb-3 ${colorClass}`;
+            document.getElementById('message-content').textContent = content;
+            document.getElementById('message-box').classList.remove('hidden');
+        }
+
+        /**
+         * 生成指定長度的隨機密碼
+         * @param {number} length 密碼長度
+         * @returns {string} 密碼
+         */
+        function generateCode(length) {
+            let code = '';
+            for (let i = 0; i < length; i++) {
+                code += CODE_CHARS.charAt(Math.floor(Math.random() * CODE_CHARS.length));
+            }
+            return code;
+        }
+        
+        /**
+         * 產生充滿雜訊的文字內容，並將秘密密碼嵌入其中
+         * @param {string} code 秘密密碼
+         * @param {number} density 雜訊密度 (0.0 - 1.0)
+         * @param {number} fontSize 字體大小 (用於計算每行字數)
+         * @returns {string} 包含 HTML 標籤的文字內容
+         */
+        function generateLayerContent(code, density, fontSize) {
+            const containerWidth = DOM.gameContainer.clientWidth;
+            const containerHeight = DOM.gameContainer.clientHeight;
+            
+            // 估計每行和每列的字數 (簡單估算)
+            const charWidth = fontSize * 0.6;
+            const charsPerLine = Math.floor(containerWidth / charWidth) * 2; // 200% 寬度
+            const lines = Math.floor(containerHeight / fontSize) * 2; // 200% 高度
+            
+            let content = '';
+            let codeIndex = 0;
+            const codePlacementInterval = Math.floor(charsPerLine / (code.length * 1.5)); // 間隔放置，讓密碼更難找
+            
+            for (let i = 0; i < lines; i++) {
+                for (let j = 0; j < charsPerLine; j++) {
+                    // 檢查是否是放置密碼的時機 (只有 Layer 3 會傳入非空的 code)
+                    const isCodeSpot = code.length > 0 && (i * charsPerLine + j) % codePlacementInterval === 0 && codeIndex < code.length;
+                    
+                    if (isCodeSpot && Math.random() < 0.3) { // 只有 30% 的機率顯示密碼
+                        content += `<span class="secret-code">${code[codeIndex]}</span>`;
+                        codeIndex++;
+                    } else if (Math.random() < density) {
+                        content += NOISE_CHARS.charAt(Math.floor(Math.random() * NOISE_CHARS.length));
+                    } else {
+                        content += ' ';
+                    }
+                }
+                content += '\n'; // 換行
+            }
+            return content;
+        }
+
+        // ============== 遊戲主邏輯 ==============
+
+        /**
+         * 初始化並開始遊戲
+         */
+        function startGame() {
+            if (gameState.isRunning) {
+                // 如果遊戲正在運行，先停止它
+                cancelAnimationFrame(gameState.animationFrame);
+                clearInterval(gameState.intervalTimer);
+            }
+            
+            // 1. 設置新密碼
+            gameState.targetCode = generateCode(CODE_LENGTH);
+            
+            // 2. 設置圖層內容 (只有 Layer 3 包含完整密碼)
+            DOM.layer1.innerHTML = generateLayerContent('', 0.8, 16); // 80% 雜訊密度
+            DOM.layer2.innerHTML = generateLayerContent('', 0.6, 24); // 60% 雜訊密度
+            DOM.layer3.innerHTML = generateLayerContent(gameState.targetCode, 0.4, 30); // 40% 雜訊密度, 包含密碼
+            
+            // 3. 重設狀態與 UI
+            gameState.isRunning = true;
+            gameState.timeRemaining = GAME_TIME;
+            gameState.layerPositions = [0, 0, 0];
+            
+            DOM.guessInput.value = '';
+            DOM.guessInput.disabled = false;
+            DOM.guessInput.focus();
+            
+            DOM.btnStart.textContent = '重新開始';
+            DOM.btnSubmit.disabled = false;
+            DOM.codeLengthDisplay.textContent = CODE_LENGTH;
+            DOM.statusDisplay.textContent = '正在解密...請專注尋找紅色文字！';
+
+            // 4. 啟動計時器和動畫
+            startTimer();
+            animate();
+        }
+
+        /**
+         * 停止遊戲
+         * @param {boolean} win 是否勝利
+         */
+        function endGame(win) {
+            gameState.isRunning = false;
+            cancelAnimationFrame(gameState.animationFrame);
+            clearInterval(gameState.intervalTimer);
+
+            DOM.guessInput.disabled = true;
+            DOM.btnSubmit.disabled = true;
+            DOM.statusDisplay.textContent = win ? '解密成功！' : '解密失敗。';
+
+            if (win) {
+                showMessage('解密成功！🎉', `您在 ${(GAME_TIME - gameState.timeRemaining).toFixed(1)} 秒內找到了密碼！密碼是: ${gameState.targetCode}`, 'text-green-500');
+            } else {
+                showMessage('時間結束！⌛', `未能找到密碼。正確密碼是: ${gameState.targetCode}`, 'text-red-500');
+            }
+        }
+
+        /**
+         * 提交密碼猜測
+         */
+        function handleSubmit() {
+            if (!gameState.isRunning) return;
+
+            const guess = DOM.guessInput.value.toUpperCase().trim();
+            if (guess === gameState.targetCode) {
+                endGame(true);
+            } else {
+                DOM.statusDisplay.textContent = '密碼錯誤，請繼續尋找！';
+                DOM.guessInput.value = ''; // 錯誤後清空輸入框
+            }
+        }
+
+        /**
+         * 遊戲計時器
+         */
+        function startTimer() {
+            clearInterval(gameState.intervalTimer);
+            gameState.intervalTimer = setInterval(() => {
+                if (!gameState.isRunning) return clearInterval(gameState.intervalTimer);
+                
+                gameState.timeRemaining -= 0.1;
+                DOM.timerDisplay.textContent = gameState.timeRemaining.toFixed(1);
+
+                if (gameState.timeRemaining <= 0) {
+                    gameState.timeRemaining = 0;
+                    DOM.timerDisplay.textContent = '0.0';
+                    endGame(false);
+                }
+            }, 100); // 100 毫秒更新一次，更精確
+        }
+
+        /**
+         * 核心動畫循環：實現無限捲軸效果
+         */
+        function animate() {
+            // 檢查遊戲是否正在運行，如果沒有，則只在初始化時運行
+            if (!gameState.isRunning && gameState.targetCode === '') {
+                gameState.animationFrame = requestAnimationFrame(animate);
+                return;
+            }
+
+            const layers = [DOM.layer1, DOM.layer2, DOM.layer3];
+            const containerHeight = DOM.gameContainer.clientHeight;
+            
+            for (let i = 0; i < layers.length; i++) {
+                gameState.layerPositions[i] += SCROLL_SPEEDS[i];
+
+                // 當圖層完全捲出底部時，將其重設到頂部 (實現循環)
+                if (gameState.layerPositions[i] > containerHeight) {
+                    gameState.layerPositions[i] = gameState.layerPositions[i] - layers[i].clientHeight / 2;
+                }
+
+                layers[i].style.transform = `translateY(${gameState.layerPositions[i]}px)`;
+            }
+
+            gameState.animationFrame = requestAnimationFrame(animate);
+        }
+
+        // ============== 事件監聽 ==============
+
+        DOM.btnStart.addEventListener('click', startGame);
+        DOM.btnSubmit.addEventListener('click', handleSubmit);
+
+        DOM.guessInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                handleSubmit();
+            }
+        });
+
+        // 初始化：確保 UI 顯示正確的初始狀態和背景效果
+        window.onload = () => {
+            DOM.codeLengthDisplay.textContent = CODE_LENGTH;
+            DOM.guessInput.maxLength = CODE_LENGTH;
+            
+            // 首次加載時，在背景層填充一些初始雜訊
+            DOM.layer1.innerHTML = generateLayerContent('', 0.8, 16);
+            DOM.layer2.innerHTML = generateLayerContent('', 0.6, 24);
+            DOM.layer3.innerHTML = generateLayerContent('', 0.4, 30);
+            
+            // 開始背景動畫，即使遊戲未開始，也有視覺效果
+            gameState.isRunning = false;
+            animate();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="zh-TW">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>太空射擊大戰</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial Black', Arial, sans-serif;
+    }
+    
+    html {
+      height: 100%;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+    
+    #game-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    #game-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+    
+    #start-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 20px;
+    }
+    
+    #game-title {
+      font-size: 56px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px rgba(255,215,0,0.8), 3px 3px 6px rgba(0,0,0,0.5);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    #instructions {
+      font-size: 20px;
+      margin-bottom: 30px;
+      text-align: center;
+      max-width: 500px;
+      line-height: 1.6;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+    
+    #start-button {
+      padding: 18px 50px;
+      font-size: 28px;
+      font-weight: bold;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      text-transform: uppercase;
+    }
+    
+    #start-button:hover {
+      transform: scale(1.1) translateY(-2px);
+      box-shadow: 0 6px 25px rgba(0,0,0,0.4);
+    }
+    
+    #hud {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      z-index: 5;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+    }
+    
+    #game-over-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 20px;
+    }
+    
+    #game-over-title {
+      font-size: 52px;
+      font-weight: bold;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px rgba(255,0,0,0.8), 3px 3px 6px rgba(0,0,0,0.5);
+    }
+    
+    #final-score {
+      font-size: 32px;
+      font-weight: bold;
+      margin-bottom: 30px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+    
+    #restart-button {
+      padding: 18px 50px;
+      font-size: 28px;
+      font-weight: bold;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      text-transform: uppercase;
+    }
+    
+    #restart-button:hover {
+      transform: scale(1.1) translateY(-2px);
+      box-shadow: 0 6px 25px rgba(0,0,0,0.4);
+    }
+    
+    #combo-display {
+      position: absolute;
+      top: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 36px;
+      font-weight: bold;
+      z-index: 6;
+      display: none;
+      text-shadow: 0 0 10px rgba(255,215,0,1), 2px 2px 4px rgba(0,0,0,0.8);
+      animation: comboAnim 0.5s ease-out;
+    }
+    
+    @keyframes comboAnim {
+      0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
+      50% { transform: translateX(-50%) scale(1.2); }
+      100% { transform: translateX(-50%) scale(1); opacity: 1; }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div id="game-container">
+   <canvas id="game-canvas"></canvas>
+   <div id="start-screen">
+    <div id="game-title">
+     🚀 太空射擊大戰 🚀
+    </div>
+    <div id="instructions">
+     ← → 移動太空船<br>
+      空白鍵或點擊發射子彈<br>
+      消滅外星人，收集能量，連擊得高分！
+    </div><button id="start-button">開始遊戲</button>
+   </div>
+   <div id="hud">
+    <div id="score-display">
+     分數: 0
+    </div>
+    <div id="health-display">
+     ❤️ 生命: 3
+    </div>
+   </div>
+   <div id="combo-display"></div>
+   <div id="game-over-screen">
+    <div id="game-over-title">
+     遊戲結束！
+    </div>
+    <div id="final-score">
+     最終分數: 0
+    </div><button id="restart-button">再戰一次</button>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: "#0a0a2e",
+      player_color: "#00ff88",
+      enemy_color: "#ff3366",
+      bullet_color: "#ffff00",
+      text_color: "#ffffff",
+      button_color: "#ff6b00",
+      game_title: "🚀 太空射擊大戰 🚀",
+      start_button_text: "開始遊戲",
+      score_label: "分數",
+      health_label: "生命",
+      font_family: "Arial Black",
+      font_size: 16
+    };
+
+    let config = { ...defaultConfig };
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const hud = document.getElementById('hud');
+    const scoreDisplay = document.getElementById('score-display');
+    const healthDisplay = document.getElementById('health-display');
+    const comboDisplay = document.getElementById('combo-display');
+    const startButton = document.getElementById('start-button');
+    const restartButton = document.getElementById('restart-button');
+    const finalScoreText = document.getElementById('final-score');
+
+    let gameRunning = false;
+    let score = 0;
+    let health = 3;
+    let combo = 0;
+    let comboTimer = 0;
+    let player = { x: 0, y: 0, width: 40, height: 40, speed: 7 };
+    let bullets = [];
+    let enemies = [];
+    let powerups = [];
+    let particles = [];
+    let keys = {};
+    let animationId;
+    let enemySpawnTimer = 0;
+    let enemySpawnInterval = 60;
+    let stars = [];
+
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      player.y = canvas.height - 80;
+      player.x = canvas.width / 2 - player.width / 2;
+      initStars();
+    }
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 100; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: Math.random() * 2,
+          speed: Math.random() * 2 + 0.5
+        });
+      }
+    }
+
+    function drawStars() {
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      stars.forEach(star => {
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+        star.y += star.speed;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+      });
+    }
+
+    function createEnemy() {
+      const size = 35 + Math.random() * 20;
+      return {
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        width: size,
+        height: size,
+        speed: 2 + Math.random() * 2,
+        health: Math.random() > 0.7 ? 2 : 1
+      };
+    }
+
+    function createPowerup(x, y) {
+      return {
+        x: x,
+        y: y,
+        size: 20,
+        speed: 2,
+        type: Math.random() > 0.5 ? 'health' : 'rapid'
+      };
+    }
+
+    function createParticles(x, y, color, count = 15) {
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 8,
+          vy: (Math.random() - 0.5) * 8,
+          size: Math.random() * 4 + 2,
+          color: color,
+          life: 30
+        });
+      }
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+      
+      ctx.fillStyle = config.player_color;
+      ctx.beginPath();
+      ctx.moveTo(0, -player.height / 2);
+      ctx.lineTo(-player.width / 2, player.height / 2);
+      ctx.lineTo(player.width / 2, player.height / 2);
+      ctx.closePath();
+      ctx.fill();
+      
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      
+      ctx.fillStyle = 'rgba(0,200,255,0.6)';
+      ctx.beginPath();
+      ctx.arc(-player.width / 4, player.height / 4, 4, 0, Math.PI * 2);
+      ctx.arc(player.width / 4, player.height / 4, 4, 0, Math.PI * 2);
+      ctx.fill();
+      
+      ctx.restore();
+    }
+
+    function drawBullets() {
+      bullets.forEach(bullet => {
+        ctx.fillStyle = config.bullet_color;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = config.bullet_color;
+        ctx.beginPath();
+        ctx.arc(bullet.x, bullet.y, bullet.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+    }
+
+    function drawEnemies() {
+      enemies.forEach(enemy => {
+        ctx.save();
+        ctx.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+        
+        ctx.fillStyle = config.enemy_color;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI * 2 / 6) * i;
+          const x = Math.cos(angle) * enemy.width / 2;
+          const y = Math.sin(angle) * enemy.height / 2;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+        
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.beginPath();
+        ctx.arc(0, 0, enemy.width / 4, 0, Math.PI * 2);
+        ctx.fill();
+        
+        ctx.restore();
+      });
+    }
+
+    function drawPowerups() {
+      powerups.forEach(powerup => {
+        ctx.save();
+        ctx.translate(powerup.x, powerup.y);
+        ctx.rotate(Date.now() / 500);
+        
+        if (powerup.type === 'health') {
+          ctx.fillStyle = '#ff0066';
+          ctx.font = `${powerup.size}px Arial`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('❤️', 0, 0);
+        } else {
+          ctx.fillStyle = '#00ffff';
+          ctx.font = `${powerup.size}px Arial`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚡', 0, 0);
+        }
+        
+        ctx.restore();
+      });
+    }
+
+    function drawParticles() {
+      particles.forEach((particle, index) => {
+        ctx.fillStyle = particle.color;
+        ctx.globalAlpha = particle.life / 30;
+        ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+        ctx.globalAlpha = 1;
+        
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.life--;
+        
+        if (particle.life <= 0) {
+          particles.splice(index, 1);
+        }
+      });
+    }
+
+    function shootBullet() {
+      bullets.push({
+        x: player.x + player.width / 2,
+        y: player.y,
+        size: 5,
+        speed: 10
+      });
+    }
+
+    function showCombo() {
+      if (combo > 1) {
+        comboDisplay.textContent = `${combo}x 連擊！`;
+        comboDisplay.style.display = 'block';
+        comboDisplay.style.color = config.text_color;
+        setTimeout(() => {
+          comboDisplay.style.display = 'none';
+        }, 1000);
+      }
+    }
+
+    function updateGame() {
+      if (!gameRunning) return;
+
+      ctx.fillStyle = config.background_color;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawStars();
+
+      if (keys['ArrowLeft'] && player.x > 0) {
+        player.x -= player.speed;
+      }
+      if (keys['ArrowRight'] && player.x < canvas.width - player.width) {
+        player.x += player.speed;
+      }
+
+      if (comboTimer > 0) {
+        comboTimer--;
+      } else if (combo > 0) {
+        combo = 0;
+      }
+
+      enemySpawnTimer++;
+      if (enemySpawnTimer >= enemySpawnInterval) {
+        enemies.push(createEnemy());
+        enemySpawnTimer = 0;
+        if (enemySpawnInterval > 30) {
+          enemySpawnInterval -= 0.3;
+        }
+      }
+
+      bullets.forEach((bullet, bIndex) => {
+        bullet.y -= bullet.speed;
+        if (bullet.y < 0) {
+          bullets.splice(bIndex, 1);
+        }
+
+        enemies.forEach((enemy, eIndex) => {
+          if (bullet.x > enemy.x && bullet.x < enemy.x + enemy.width &&
+              bullet.y > enemy.y && bullet.y < enemy.y + enemy.height) {
+            bullets.splice(bIndex, 1);
+            enemy.health--;
+            
+            if (enemy.health <= 0) {
+              createParticles(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, config.enemy_color);
+              enemies.splice(eIndex, 1);
+              combo++;
+              comboTimer = 120;
+              score += 10 * combo;
+              scoreDisplay.textContent = `${config.score_label}: ${score}`;
+              showCombo();
+              
+              if (Math.random() > 0.7) {
+                powerups.push(createPowerup(enemy.x + enemy.width / 2, enemy.y));
+              }
+            }
+          }
+        });
+      });
+
+      enemies.forEach((enemy, index) => {
+        enemy.y += enemy.speed;
+
+        if (enemy.y > canvas.height) {
+          enemies.splice(index, 1);
+        }
+
+        if (enemy.x < player.x + player.width &&
+            enemy.x + enemy.width > player.x &&
+            enemy.y < player.y + player.height &&
+            enemy.y + enemy.height > player.y) {
+          enemies.splice(index, 1);
+          health--;
+          healthDisplay.textContent = `❤️ ${config.health_label}: ${health}`;
+          createParticles(player.x + player.width / 2, player.y + player.height / 2, config.player_color, 20);
+          combo = 0;
+          
+          if (health <= 0) {
+            gameOver();
+          }
+        }
+      });
+
+      powerups.forEach((powerup, index) => {
+        powerup.y += powerup.speed;
+
+        if (powerup.y > canvas.height) {
+          powerups.splice(index, 1);
+        }
+
+        if (Math.abs(powerup.x - (player.x + player.width / 2)) < 30 &&
+            Math.abs(powerup.y - (player.y + player.height / 2)) < 30) {
+          powerups.splice(index, 1);
+          
+          if (powerup.type === 'health') {
+            health = Math.min(health + 1, 5);
+            healthDisplay.textContent = `❤️ ${config.health_label}: ${health}`;
+          } else {
+            for (let i = 0; i < 5; i++) {
+              setTimeout(() => shootBullet(), i * 100);
+            }
+          }
+          
+          createParticles(powerup.x, powerup.y, '#ffff00', 10);
+        }
+      });
+
+      drawParticles();
+      drawPlayer();
+      drawBullets();
+      drawEnemies();
+      drawPowerups();
+
+      animationId = requestAnimationFrame(updateGame);
+    }
+
+    function startGame() {
+      gameRunning = true;
+      score = 0;
+      health = 3;
+      combo = 0;
+      comboTimer = 0;
+      bullets = [];
+      enemies = [];
+      powerups = [];
+      particles = [];
+      enemySpawnTimer = 0;
+      enemySpawnInterval = 60;
+      scoreDisplay.textContent = `${config.score_label}: ${score}`;
+      healthDisplay.textContent = `❤️ ${config.health_label}: ${health}`;
+      startScreen.style.display = 'none';
+      gameOverScreen.style.display = 'none';
+      hud.style.display = 'flex';
+      player.x = canvas.width / 2 - player.width / 2;
+      updateGame();
+    }
+
+    function gameOver() {
+      gameRunning = false;
+      cancelAnimationFrame(animationId);
+      finalScoreText.textContent = `最終分數: ${score}`;
+      gameOverScreen.style.display = 'flex';
+      hud.style.display = 'none';
+    }
+
+    let shootInterval;
+    let isShooting = false;
+
+    function startShooting() {
+      if (!isShooting && gameRunning) {
+        isShooting = true;
+        shootBullet();
+        shootInterval = setInterval(() => {
+          if (gameRunning) shootBullet();
+        }, 200);
+      }
+    }
+
+    function stopShooting() {
+      isShooting = false;
+      clearInterval(shootInterval);
+    }
+
+    async function onConfigChange(newConfig) {
+      const container = document.getElementById('game-container');
+      const title = document.getElementById('game-title');
+      const instructions = document.getElementById('instructions');
+      const startBtn = document.getElementById('start-button');
+      const restartBtn = document.getElementById('restart-button');
+      const scoreDisplayElement = document.getElementById('score-display');
+      const healthDisplayElement = document.getElementById('health-display');
+      const finalScoreElement = document.getElementById('final-score');
+      const gameOverTitle = document.getElementById('game-over-title');
+      const comboDisplayElement = document.getElementById('combo-display');
+      const startScreenElement = document.getElementById('start-screen');
+      const gameOverScreenElement = document.getElementById('game-over-screen');
+
+      const customFont = newConfig.font_family || defaultConfig.font_family;
+      const baseFontSize = newConfig.font_size || defaultConfig.font_size;
+
+      container.style.background = newConfig.background_color || defaultConfig.background_color;
+      startScreenElement.style.background = newConfig.background_color || defaultConfig.background_color;
+      gameOverScreenElement.style.background = newConfig.background_color || defaultConfig.background_color;
+
+      title.textContent = newConfig.game_title || defaultConfig.game_title;
+      title.style.color = newConfig.text_color || defaultConfig.text_color;
+      title.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      title.style.fontSize = `${baseFontSize * 3.5}px`;
+
+      instructions.style.color = newConfig.text_color || defaultConfig.text_color;
+      instructions.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      instructions.style.fontSize = `${baseFontSize * 1.25}px`;
+
+      startBtn.textContent = newConfig.start_button_text || defaultConfig.start_button_text;
+      startBtn.style.background = newConfig.button_color || defaultConfig.button_color;
+      startBtn.style.color = newConfig.text_color || defaultConfig.text_color;
+      startBtn.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      startBtn.style.fontSize = `${baseFontSize * 1.75}px`;
+
+      restartBtn.textContent = "再戰一次";
+      restartBtn.style.background = newConfig.button_color || defaultConfig.button_color;
+      restartBtn.style.color = newConfig.text_color || defaultConfig.text_color;
+      restartBtn.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      restartBtn.style.fontSize = `${baseFontSize * 1.75}px`;
+
+      scoreDisplayElement.textContent = `${newConfig.score_label || defaultConfig.score_label}: ${score}`;
+      scoreDisplayElement.style.color = newConfig.text_color || defaultConfig.text_color;
+      scoreDisplayElement.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      scoreDisplayElement.style.fontSize = `${baseFontSize * 1.5}px`;
+
+      healthDisplayElement.textContent = `❤️ ${newConfig.health_label || defaultConfig.health_label}: ${health}`;
+      healthDisplayElement.style.color = newConfig.text_color || defaultConfig.text_color;
+      healthDisplayElement.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      healthDisplayElement.style.fontSize = `${baseFontSize * 1.5}px`;
+
+      comboDisplayElement.style.color = newConfig.text_color || defaultConfig.text_color;
+      comboDisplayElement.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      comboDisplayElement.style.fontSize = `${baseFontSize * 2.25}px`;
+
+      finalScoreElement.style.color = newConfig.text_color || defaultConfig.text_color;
+      finalScoreElement.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      finalScoreElement.style.fontSize = `${baseFontSize * 2}px`;
+
+      gameOverTitle.style.color = newConfig.text_color || defaultConfig.text_color;
+      gameOverTitle.style.fontFamily = `${customFont}, Arial, sans-serif`;
+      gameOverTitle.style.fontSize = `${baseFontSize * 3.25}px`;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.key] = true;
+      if (e.key === ' ' && gameRunning) {
+        e.preventDefault();
+        startShooting();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.key] = false;
+      if (e.key === ' ') {
+        stopShooting();
+      }
+    });
+
+    canvas.addEventListener('mousedown', () => {
+      if (gameRunning) startShooting();
+    });
+
+    canvas.addEventListener('mouseup', stopShooting);
+    canvas.addEventListener('mouseleave', stopShooting);
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (gameRunning) startShooting();
+    });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      stopShooting();
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (gameRunning) {
+        const rect = canvas.getBoundingClientRect();
+        player.x = e.clientX - rect.left - player.width / 2;
+        player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+      }
+    });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (gameRunning) {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const touch = e.touches[0];
+        player.x = touch.clientX - rect.left - player.width / 2;
+        player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+      }
+    });
+
+    startButton.addEventListener('click', startGame);
+    restartButton.addEventListener('click', startGame);
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig: defaultConfig,
+        onConfigChange: onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.player_color || defaultConfig.player_color,
+              set: (value) => {
+                config.player_color = value;
+                window.elementSdk.setConfig({ player_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.button_color || defaultConfig.button_color,
+              set: (value) => {
+                config.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            },
+            {
+              get: () => config.enemy_color || defaultConfig.enemy_color,
+              set: (value) => {
+                config.enemy_color = value;
+                window.elementSdk.setConfig({ enemy_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["start_button_text", config.start_button_text || defaultConfig.start_button_text],
+          ["score_label", config.score_label || defaultConfig.score_label],
+          ["health_label", config.health_label || defaultConfig.health_label]
+        ])
+      });
+    }
+
+    onConfigChange(config);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9a0de3a254734a01',t:'MTc2MzUzNjI0MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
